@@ -14,6 +14,11 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Secrets for the server hosts, encrypted in the repo with age.
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixvim.url = "github:nix-community/nixvim/nixos-26.05";
     noctalia.url = "github:noctalia-dev/noctalia/cachix";
     catppuccin.url = "github:catppuccin/nix";
@@ -312,6 +317,28 @@
             host = "cube";
             inherit self inputs username;
           };
+        };
+      };
+      nixosConfigurations = {
+        # Day-to-day config, and the one to reinstall with after replacing the
+        # NVMe: it formats the system drive only and imports the existing
+        # pool.
+        voyager = lib.nixosSystem {
+          inherit system;
+          modules = [ ./hosts/voyager ];
+          specialArgs = {
+            host = "voyager";
+            inherit self inputs username;
+          };
+        };
+        # First install only. DESTRUCTIVE: also creates the HDD pool.
+        voyager-install = self.nixosConfigurations.voyager.extendModules {
+          modules = [ ./hosts/voyager/disko-pool.nix ];
+        };
+        # VM test of the install layout with throwaway keys. See
+        # hosts/voyager/install-test.nix.
+        voyager-test = self.nixosConfigurations.voyager-install.extendModules {
+          modules = [ ./hosts/voyager/install-test.nix ];
         };
       };
       nixosConfigurations = {

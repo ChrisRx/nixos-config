@@ -1,0 +1,30 @@
+{ config, ... }:
+# sops-nix. The encrypted file is NOT in this (public) repo and not in the nix
+# store. It lives in the private nixos-secrets repo and is copied onto the
+# machine as a plain file: by install.sh at install time and by deploy.sh on
+# every deploy. It is not a flake input, so the flake never fetches it.
+#
+# It is encrypted to two age recipients: your personal key, and this host's
+# SSH host key, which bootstrap-secrets.sh generates before the install so the
+# host can decrypt on its very first boot.
+#
+# The file also holds zfs/tank_key. Nothing reads it at boot (the pool uses
+# /etc/zfs/keys/tank.key); it is the archived copy that makes the pool
+# recoverable from the age key alone if the NVMe dies.
+{
+  sops = {
+    defaultSopsFile = "/var/lib/sops/voyager.yaml";
+    # The file is read on the machine at activation, so there is nothing to
+    # check at build time. A misspelt secret name fails on activation instead.
+    validateSopsFiles = false;
+    age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+
+    secrets."garage/rpc_secret" = { };
+    secrets."garage/admin_token" = { };
+
+    templates."garage.env".content = ''
+      GARAGE_RPC_SECRET=${config.sops.placeholder."garage/rpc_secret"}
+      GARAGE_ADMIN_TOKEN=${config.sops.placeholder."garage/admin_token"}
+    '';
+  };
+}

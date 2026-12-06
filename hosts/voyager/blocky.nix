@@ -1,0 +1,77 @@
+{ ... }:
+# Blocky: the DNS resolver and ad blocker for the whole house, on the host so
+# it does not depend on k3s. Stateless: everything is in this file.
+{
+  services.blocky = {
+    enable = true;
+    settings = {
+      ports = {
+        dns = 53;
+        # Prometheus metrics and the API, reachable from the box and pods.
+        http = 4000;
+      };
+
+      # Encrypted upstreams. Addressed by IP in bootstrapDns so Blocky needs
+      # no resolver to find its resolvers.
+      upstreams = {
+        groups.default = [
+          "https://dns.quad9.net/dns-query"
+          "https://cloudflare-dns.com/dns-query"
+        ];
+        # Start even when no upstream answers, e.g. the box comes back from a
+        # power cut before the modem does. The default refuses to start.
+        init.strategy = "fast";
+      };
+      bootstrapDns = [
+        {
+          upstream = "https://dns.quad9.net/dns-query";
+          ips = [
+            "9.9.9.9"
+            "149.112.112.112"
+          ];
+        }
+        {
+          upstream = "https://cloudflare-dns.com/dns-query";
+          ips = [
+            "1.1.1.1"
+            "1.0.0.1"
+          ];
+        }
+      ];
+
+      # Local names (*.internal) and reverse lookups stay with the router, which
+      # knows the DHCP clients.
+      conditional.mapping = {
+        "internal" = "10.100.1.1";
+        "100.10.in-addr.arpa" = "10.100.1.1";
+      };
+      clientLookup.upstream = "10.100.1.1";
+
+      blocking = {
+        denylists.ads = [
+          "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
+          "https://big.oisd.nl/domainswild"
+        ];
+        clientGroupsBlock.default = [ "ads" ];
+        loading = {
+          # Start answering right away and block once the lists are in, so a
+          # slow list download never delays DNS for the house.
+          strategy = "fast";
+          refreshPeriod = "24h";
+        };
+      };
+
+      caching = {
+        minTime = "5m";
+        prefetching = true;
+      };
+
+      prometheus.enable = true;
+    };
+  };
+
+  networking.firewall = {
+    allowedTCPPorts = [ 53 ];
+    allowedUDPPorts = [ 53 ];
+  };
+}

@@ -7,3 +7,7 @@ result-*
 
 # Ignore the vendored neovim config from `task nvim:vendor`
 dist
+
+# Encrypted secrets belong in the private nixos-secrets repo, never here.
+.sops.yaml
+secrets.yaml
