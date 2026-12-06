@@ -9,6 +9,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
+    # Declarative partitioning for hosts installed with nixos-anywhere.
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixvim.url = "github:nix-community/nixvim/nixos-26.05";
     noctalia.url = "github:noctalia-dev/noctalia/cachix";
     catppuccin.url = "github:catppuccin/nix";
@@ -295,6 +300,16 @@
           modules = [ ./hosts/htpc ];
           specialArgs = {
             host = "htpc";
+            inherit self inputs username;
+          };
+        };
+      };
+      nixosConfigurations = {
+        cube = lib.nixosSystem {
+          inherit system;
+          modules = [ ./hosts/cube ];
+          specialArgs = {
+            host = "cube";
             inherit self inputs username;
           };
         };
