@@ -30,12 +30,36 @@ require("plugins")
 
 -- The laptop panel. 2880x1920 at 1.6 is 1800x1200 logical; scales that divide
 -- the panel evenly avoid hyprland rejecting the value or snapping it to another.
-hl.monitor({
-  output = "eDP-1",
-  mode = "preferred",
-  position = "auto",
-  scale = 2,
-})
+--
+-- The panel is turned off whenever any other output is connected, so an
+-- external monitor gets everything. `gone` is the output a monitor.removed
+-- event is about, left out in case it still shows up in get_monitors.
+-- FALLBACK is the placeholder hyprland adds when the last enabled output goes
+-- away, which is exactly when the panel needs to come back on.
+local function laptop_panel(gone)
+  local external = false
+  for _, m in ipairs(hl.get_monitors({ all = true })) do
+    if m.name ~= "eDP-1" and m.name ~= gone and m.name ~= "FALLBACK"
+      and not m.name:match("^HEADLESS") then
+      external = true
+    end
+  end
+  hl.monitor({
+    output = "eDP-1",
+    mode = "preferred",
+    position = "auto",
+    scale = 2,
+    disabled = external,
+  })
+end
+
+laptop_panel()
+hl.on("monitor.added", function()
+  laptop_panel()
+end)
+hl.on("monitor.removed", function(m)
+  laptop_panel(type(m) == "table" and m.name or nil)
+end)
 
 hl.config({
   misc = {
