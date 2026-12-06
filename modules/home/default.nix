@@ -53,6 +53,7 @@ in
         tilt
         cmake
         kubectx
+        cilium-cli
 
         sqlite
         duckdb
