@@ -195,6 +195,17 @@ hl.config({
   },
 })
 
+-- Apple Magic Trackpad: pointer speed under libinput is far below the built-in
+-- touchpad's, so it gets its own sensitivity ([0.0], range -1 to 1). Device
+-- blocks only apply while that device is connected. It registers as two
+-- devices (`hyprctl devices`), and both get the same settings.
+for _, name in ipairs({ "apple-inc.-magic-trackpad", "apple-inc.-magic-trackpad-1" }) do
+  hl.device({
+    name = name,
+    sensitivity = 0.7,
+  })
+end
+
 -- Swipe feel, tuned to land close to gnome's. Defaults are in brackets.
 --
 -- The position during a swipe is driven by the fingers, not by any animation,
