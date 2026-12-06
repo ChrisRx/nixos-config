@@ -24,6 +24,13 @@
       modi = "drun";
       show-icons = true;
       drun-display-format = "{icon} {name}";
+      # The default also matches Categories, so "files" hits anything in
+      # "Filesystem" (Disk Usage Analyzer) with no visible reason.
+      drun-match-fields = "name,generic,exec,keywords";
+      # Unsorted, matches come out in history then discovery order, which
+      # puts a weak match above an exact name match.
+      sort = true;
+      sorting-method = "fzf";
       disable-history = false;
       hide-scrollbar = true;
       display-drun = "❯ ";
