@@ -5,6 +5,7 @@
     settings = {
       theme = "dark";
       model = "opus";
+      idleCompaction = false;
       spinnerVerbs = {
         mode = "replace";
         verbs = [
