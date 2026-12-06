@@ -1,0 +1,228 @@
+{ config, lib, ... }:
+# Single-node k3s with Cilium as the CNI, kube-proxy replacement and
+# LoadBalancer IPAM. Same design as hosts/cube/k3s.nix, with the per-host
+# values lifted into options.
+#
+# k3s's own flannel, network policy controller, kube-proxy and ServiceLB are
+# turned off and Cilium takes over all four. Traefik stays as the ingress
+# controller, and its LoadBalancer Service gets an IP from Cilium's pool.
+let
+  cfg = config.cluster.k3s;
+in
+{
+  options.cluster.k3s = {
+    enable = lib.mkEnableOption "single-node k3s with Cilium";
+
+    lbPool = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            start = lib.mkOption { type = lib.types.str; };
+            stop = lib.mkOption { type = lib.types.str; };
+          };
+        }
+      );
+      default = null;
+      description = ''
+        Address range Cilium hands to LoadBalancer Services and answers ARP
+        for. It has to be inside the node's own subnet and outside the DHCP
+        range. Null leaves the pool undeployed.
+      '';
+    };
+
+    lbInterfaces = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ "^en.*" ];
+      description = "Interface regexes the LoadBalancer addresses are announced on.";
+    };
+
+    argocd = {
+      enable = lib.mkEnableOption ''
+        Argo CD and a root Application that syncs the cluster repo. NixOS owns
+        only this bootstrap layer (Cilium, the LoadBalancer pool, Argo CD);
+        everything else in the cluster comes from the repo
+      '';
+      repoURL = lib.mkOption {
+        type = lib.types.str;
+        example = "git@github.com:example/home-cluster.git";
+        description = "Git URL of the cluster repo, in SSH form for a private repo.";
+      };
+      revision = lib.mkOption {
+        type = lib.types.str;
+        default = "main";
+      };
+      path = lib.mkOption {
+        type = lib.types.str;
+        default = "apps";
+        description = "Directory of Application manifests the root Application syncs.";
+      };
+      address = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = "Fixed LoadBalancer address for the Argo CD UI, from lbPool.";
+      };
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    services.k3s.autoDeployCharts.argocd = lib.mkIf cfg.argocd.enable {
+      repo = "https://argoproj.github.io/argo-helm";
+      name = "argo-cd";
+      version = "10.20.4";
+      hash = "sha256-5L/5fLJEgf3GpVtbmpziPfTnewLk2DGcO9nBfXgDhwc=";
+      targetNamespace = "argocd";
+      createNamespace = true;
+      values = {
+        # One user, no SSO, nothing to notify.
+        dex.enabled = false;
+        notifications.enabled = false;
+        # Let an Application report the health of the Applications it creates.
+        # Without this the root app counts a child as healthy the moment it
+        # exists, and sync waves between apps order nothing.
+        configs.cm."resource.customizations.health.argoproj.io_Application" = ''
+          hs = {}
+          hs.status = "Progressing"
+          hs.message = ""
+          if obj.status ~= nil and obj.status.health ~= nil then
+            hs.status = obj.status.health.status
+            if obj.status.health.message ~= nil then
+              hs.message = obj.status.health.message
+            end
+          end
+          return hs
+        '';
+        server.service = {
+          type = "LoadBalancer";
+          annotations = lib.optionalAttrs (cfg.argocd.address != null) {
+            "lbipam.cilium.io/ips" = cfg.argocd.address;
+          };
+        };
+      };
+    };
+
+    # The app of apps. Everything under `path` in the repo is an Application,
+    # and this keeps them in sync, including removing ones deleted from git.
+    services.k3s.manifests.argocd-root = {
+      enable = cfg.argocd.enable;
+      content = lib.optionals cfg.argocd.enable [
+        {
+          apiVersion = "argoproj.io/v1alpha1";
+          kind = "Application";
+          metadata = {
+            name = "root";
+            namespace = "argocd";
+          };
+          spec = {
+            project = "default";
+            source = {
+              repoURL = cfg.argocd.repoURL;
+              targetRevision = cfg.argocd.revision;
+              path = cfg.argocd.path;
+            };
+            destination = {
+              server = "https://kubernetes.default.svc";
+              namespace = "argocd";
+            };
+            syncPolicy.automated = {
+              prune = true;
+              selfHeal = true;
+            };
+          };
+        }
+      ];
+    };
+
+    services.k3s = {
+      enable = true;
+      role = "server";
+      disable = [ "servicelb" ];
+      extraFlags = [
+        "--flannel-backend=none"
+        "--disable-network-policy"
+        "--disable-kube-proxy"
+        # Readable by the wheel group, for kubectl on the box without sudo.
+        "--write-kubeconfig-mode=0640"
+        "--write-kubeconfig-group=wheel"
+      ];
+
+      autoDeployCharts.cilium = {
+        repo = "https://helm.cilium.io";
+        name = "cilium";
+        version = "1.20.5";
+        hash = "sha256-DHWS63UXns9G3T7CIUWRbwFkxEASFOoVr7WyMLHRGiE=";
+        targetNamespace = "kube-system";
+        # The node stays NotReady, and tainted, until a CNI runs, so the job
+        # installing the CNI has to tolerate that. Bootstrap mode runs it on
+        # the host network with the tolerations it needs.
+        extraFieldDefinitions.spec.bootstrap = true;
+        values = {
+          # With kube-proxy gone, Cilium cannot reach the API server through
+          # the kubernetes Service, so it is pointed at it directly.
+          k8sServiceHost = "127.0.0.1";
+          k8sServicePort = 6443;
+          kubeProxyReplacement = true;
+
+          # Pod addresses come from the node's podCIDR, which k3s assigns out
+          # of its 10.42.0.0/16 cluster CIDR. Cilium's own default pool is
+          # 10.0.0.0/8 and collides with the 10.100.x LAN.
+          ipam.mode = "kubernetes";
+
+          # cni.binPath and cni.confPath stay at Cilium's defaults. With
+          # --flannel-backend=none, containerd uses the standard paths.
+
+          operator.replicas = 1;
+
+          # Answer ARP for LoadBalancer IPs on the LAN. L2 announcements use
+          # leases, so the client rate limit is raised as the Cilium docs
+          # recommend.
+          l2announcements.enabled = true;
+          k8sClientRateLimit = {
+            qps = 10;
+            burst = 20;
+          };
+        };
+      };
+
+      # Check the apiVersions against the running cluster with
+      # `kubectl api-resources | grep -i cilium`: these CRDs have moved
+      # between v2alpha1 and v2 across Cilium releases.
+      manifests.cilium-lb = {
+        enable = cfg.lbPool != null;
+        content = lib.optionals (cfg.lbPool != null) [
+          {
+            apiVersion = "cilium.io/v2";
+            kind = "CiliumLoadBalancerIPPool";
+            metadata.name = "lan";
+            spec.blocks = [ { inherit (cfg.lbPool) start stop; } ];
+          }
+          {
+            apiVersion = "cilium.io/v2alpha1";
+            kind = "CiliumL2AnnouncementPolicy";
+            metadata.name = "lan";
+            spec = {
+              loadBalancerIPs = true;
+              interfaces = cfg.lbInterfaces;
+            };
+          }
+        ];
+      };
+    };
+
+    # kubectl, helm, cilium and k9s on the box find the cluster without flags.
+    environment.variables.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
+
+    networking.firewall = {
+      # Kubernetes API, for kubectl from the LAN.
+      allowedTCPPorts = [ 6443 ];
+      # Pod and Cilium datapath traffic.
+      trustedInterfaces = [
+        "cilium_host"
+        "cilium_net"
+        "cilium_vxlan"
+        "lxc+"
+      ];
+      # The strict reverse path filter drops Cilium's asymmetric routes.
+      checkReversePath = "loose";
+    };
+  };
+}
