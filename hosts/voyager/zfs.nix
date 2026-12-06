@@ -10,6 +10,15 @@
   boot.zfs.extraPools = [ "tank" ];
   boot.zfs.forceImportRoot = false;
 
+  # IOMMU passthrough. N5-series machines have corrupted SATA data silently
+  # when the IOMMU hands a device a very high DMA address (the firmware
+  # enables a root-port feature that reuses the upper address bits). The
+  # kernel already forces the JMicron SATA controller to 32-bit DMA, which
+  # avoids it; passthrough keeps every device on plain physical addresses as a
+  # second layer. Cost: no DMA isolation between devices. Drop both once the
+  # kernel carries the root-port quirk.
+  boot.kernelParams = [ "iommu=pt" ];
+
   # 16GiB ARC ceiling. The default (half of RAM) would compete with the GPU,
   # which is given up to 96GiB of the same memory in gpu.nix.
   boot.extraModprobeConfig = ''
