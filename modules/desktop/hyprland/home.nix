@@ -248,6 +248,21 @@ let
     ''
     + builtins.readFile ./capture.sh;
   };
+
+  # The Super+Shift+A bind. Restarts the default sink's stream by suspending it
+  # for a moment. The USB-to-optical adapter on the monitor is clocked off the
+  # USB bus, and over hours of unbroken streaming the WiiM receiving its
+  # S/PDIF drifts against it into clicks and lag. Restarting the stream makes
+  # the receiver re-lock, which clears it without unplugging anything.
+  hyprAudioResync = pkgs.writeShellApplication {
+    name = "hypr-audio-resync";
+    runtimeInputs = [ pkgs.pulseaudio ];
+    text = ''
+      pactl suspend-sink @DEFAULT_SINK@ 1
+      sleep 2
+      pactl suspend-sink @DEFAULT_SINK@ 0
+    '';
+  };
 in
 {
   # noctalia's home module is imported by homeModules.hyprland in
@@ -260,6 +275,7 @@ in
     home.packages = [
       noctaliaSession
       hyprCapture
+      hyprAudioResync
       # The image viewer; ./hyprland.lua floats it. Its imv-dir launcher
       # opens the folder a file is in, starting at that file.
       pkgs.imv

@@ -103,6 +103,10 @@ hl.bind("XF86AudioPause", hl.dsp.exec_cmd("noctalia msg media toggle"), { locked
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("noctalia msg media next"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("noctalia msg media previous"), { locked = true })
 
+-- Restart the default sink's stream, from ./home.nix (hypr-audio-resync). Clears
+-- the clicks and lag the optical-out WiiM drifts into on long unbroken streams.
+hl.bind(mod .. " + SHIFT + A", hl.dsp.exec_cmd("hypr-audio-resync"))
+
 
 -- Screenshot/recording menu from ./home.nix (hypr-capture). Pressing it again
 -- while recording stops the recording.
