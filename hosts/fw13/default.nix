@@ -25,6 +25,25 @@
 
   hardware.bluetooth.enable = true;
   services.hardware.bolt.enable = true;
+
+  # Lets the logged-in user open Keychron hidraw nodes, which the web Launcher
+  # needs over WebHID (Chromium-based browsers only). Rules only take effect
+  # from here, not from home.packages.
+  # Lets the logged-in user open the Prolific PL2303 USB serial adapter
+  # (067b:2303) to the Net Yaroze, so /dev/ttyUSB0 needs no setfacl after each
+  # plug-in. Takes effect on the next plug-in after a switch. The rule has to
+  # sort before systemd's 73-seat-late.rules, which turns the uaccess tag into
+  # the user's ACL, so it is its own 70- file: services.udev.extraRules lands
+  # in 99-local.rules, too late.
+  services.udev.packages = [
+    pkgs.keychron-udev-rules
+    (pkgs.writeTextDir "lib/udev/rules.d/70-yaroze-serial.rules" ''
+      SUBSYSTEM=="tty", ATTRS{idVendor}=="067b", ATTRS{idProduct}=="2303", TAG+="uaccess"
+    '')
+  ];
+
+  # qmk-udev-rules, for flashing and talking to QMK keyboards and bootloaders.
+  hardware.keyboard.qmk.enable = true;
   services.logind.settings = {
     Login = {
       HandleLidSwitch = "suspend-then-hibernate";
@@ -44,9 +63,10 @@
   # and the machine sits dark until forced off. Introduced by c4edf9e3e0e5
   # ("wifi: mt76: mt7925: replace shared rx irq masks with per-chip
   # definitions"), fixed upstream by c182bfe944eb ("wifi: mt76: mt7925: fix
-  # reset panic caused by the WM2 rx irq mask"). Drop this pin once a 7.3.x
-  # release carries the fix.
-  core.kernel.version = "7.2";
+  # reset panic caused by the WM2 rx irq mask"), first released in 7.3.2.
+  # Unpinned to test that; delete this block once a hibernate cycle succeeds
+  # on 7.3.x, or uncomment the pin if it still fails.
+  # core.kernel.version = "7.2";
 
   # Hibernate writes the whole image to one swap area, and the 8.8G partition
   # in ./hardware-configuration.nix is too small for it. The kernel snapshots

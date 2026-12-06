@@ -95,8 +95,6 @@ in
         sops
         jujutsu
         qmk
-        qmk-udev-rules
-        keychron-udev-rules
         krita
         libresprite
         blender
