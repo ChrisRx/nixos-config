@@ -39,6 +39,9 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.systemd-boot.configurationLimit = 10;
   boot.loader.efi.canTouchEfiVariables = true;
+  # Memtest86+ in the boot menu. The memory is soldered and not ECC, so a
+  # retest has to be one reboot away.
+  boot.loader.systemd-boot.memtest86.enable = true;
 
   services.openssh = {
     enable = true;
@@ -90,6 +93,10 @@
     nvme-cli
     pciutils
     usbutils
+    # Memory tests under a running system: stressapptest for RAM, and
+    # memtest_vulkan for the same memory as the GPU reaches it.
+    stressapptest
+    memtest_vulkan
   ];
 
   services.fwupd.enable = true;
