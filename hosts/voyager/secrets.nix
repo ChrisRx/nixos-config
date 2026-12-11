@@ -19,6 +19,11 @@
     validateSopsFiles = false;
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
 
+    # Console and sudo password for root and the user, as a hash. SSH stays
+    # key-only; this is for the keyboard when the network is down. Set it with
+    # hosts/voyager/set-console-password.sh.
+    secrets."users/password_hash".neededForUsers = true;
+
     secrets."garage/rpc_secret" = { };
     secrets."garage/admin_token" = { };
 

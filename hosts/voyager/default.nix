@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   pkgs,
   username,
@@ -53,9 +54,18 @@
     };
   };
 
-  users.users.root.openssh.authorizedKeys.keyFiles = [ ./authorized_keys ];
+  # Users and passwords come from this config on every activation. With
+  # mutable users a password file is only read when the account is first
+  # created, which happens inside the installer, before secrets can be
+  # decrypted: the accounts would stay locked at the console.
+  users.mutableUsers = false;
+  users.users.root = {
+    openssh.authorizedKeys.keyFiles = [ ./authorized_keys ];
+    hashedPasswordFile = config.sops.secrets."users/password_hash".path;
+  };
   users.users.${username} = {
     isNormalUser = true;
+    hashedPasswordFile = config.sops.secrets."users/password_hash".path;
     extraGroups = [ "wheel" ];
     shell = pkgs.zsh;
     openssh.authorizedKeys.keyFiles = [ ./authorized_keys ];

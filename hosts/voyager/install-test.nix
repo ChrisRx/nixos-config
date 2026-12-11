@@ -20,6 +20,7 @@ let
           pkgs.age
           pkgs.sops
           pkgs.openssh
+          pkgs.mkpasswd
         ];
       }
       ''
@@ -30,6 +31,8 @@ let
         garage:
           rpc_secret: "0000000000000000000000000000000000000000000000000000000000000000"
           admin_token: test-admin-token
+        users:
+          password_hash: "$(mkpasswd -m yescrypt test)"
         YAML
         sops --encrypt --age "$(age-keygen -y $out/age.txt)" --in-place $out/secrets.yaml
       '';
@@ -43,6 +46,8 @@ in
 
     extraChecks = ''
       machine.wait_for_unit("multi-user.target")
+      machine.succeed("getent shadow root | cut -d: -f2 | grep -q '^\$y\$'")
+      machine.succeed("getent shadow chris | cut -d: -f2 | grep -q '^\$y\$'")
       machine.succeed("zpool status tank | grep -q raidz1")
       machine.succeed("test $(zpool status tank | grep -c 'vd.*ONLINE') -eq 5")
       machine.succeed("zfs get -H -o value keystatus tank | grep -qx available")
@@ -71,6 +76,7 @@ in
     install -m 0600 ${testKeys}/age.txt /run/test-age.txt
   '';
   system.activationScripts.setupSecrets.deps = [ "testAgeKey" ];
+  system.activationScripts.setupSecretsForUsers.deps = [ "testAgeKey" ];
   # The option takes plain path strings read at bootloader install, so
   # the store reference is dropped and the keys kept alive separately.
   boot.initrd.network.ssh.hostKeys = lib.mkForce [
