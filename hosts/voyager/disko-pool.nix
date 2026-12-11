@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 # The HDD pool: 5x 8TB in raidz1, natively encrypted.
 #
 # DESTRUCTIVE. Only the `voyager-install` flake output imports this file, and
@@ -10,16 +10,8 @@
 # nothing here generates fileSystems entries and both flake outputs boot the
 # same way.
 let
-  # PLACEHOLDERS until set-disks.sh fills them in from the machine. ata-*
-  # names, not wwn-*, so a failed drive can be matched to the serial on its
-  # label.
-  disks = [
-    "/dev/disk/by-id/ata-REPLACE_ME_1"
-    "/dev/disk/by-id/ata-REPLACE_ME_2"
-    "/dev/disk/by-id/ata-REPLACE_ME_3"
-    "/dev/disk/by-id/ata-REPLACE_ME_4"
-    "/dev/disk/by-id/ata-REPLACE_ME_5"
-  ];
+  # The real IDs come from a private file at install time (see disks.nix).
+  disks = config.voyager.disks.pool;
 in
 {
   disko.devices.disk = lib.listToAttrs (

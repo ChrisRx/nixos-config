@@ -23,6 +23,7 @@
     inputs.nixos-hardware.nixosModules.common-pc-ssd
     ../../modules/nixos/k3s
     ./hardware-configuration.nix
+    ./disks.nix
     ./disko-system.nix
     ./network.nix
     ./unlock.nix

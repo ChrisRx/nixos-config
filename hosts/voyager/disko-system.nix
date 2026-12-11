@@ -3,13 +3,12 @@
 # containerd off ZFS.
 #
 # This file is safe to reinstall with: it never touches the HDD pool.
+{ config, ... }:
 {
   disko.devices.disk.system = {
     type = "disk";
-    # PLACEHOLDER until set-disks.sh fills it in from the machine. The unit
-    # ships with a second NVMe (the 128GB system disk), so nvme0n1 is not
-    # guaranteed to be the 9100.
-    device = "/dev/disk/by-id/nvme-REPLACE_ME";
+    # The real ID comes from a private file at install time (see disks.nix).
+    device = config.voyager.disks.system;
     content = {
       type = "gpt";
       partitions = {
