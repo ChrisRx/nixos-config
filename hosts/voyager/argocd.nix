@@ -1,18 +1,15 @@
 { config, lib, ... }:
-# Argo CD bootstrap. Off until the first install has proven itself.
+# Argo CD bootstrap. NixOS installs Argo CD and one root Application; from
+# there the cluster repo decides what runs. See its README.
 #
-# To turn it on:
-#   1. hosts/voyager/add-argocd-key.sh   (creates the deploy key, prints what
-#                                         to add on GitHub)
-#   2. set `enable = true` below and deploy
-#
-# From then on the cluster repo decides what runs. See its README.
+# On a fresh install, the deploy key has to exist first:
+#   hosts/voyager/add-argocd-key.sh   (creates it, prints what to add on GitHub)
 let
   cfg = config.cluster.k3s.argocd;
 in
 {
   cluster.k3s.argocd = {
-    enable = false;
+    enable = true;
     repoURL = "git@github.com:ChrisRx/home-cluster.git";
     address = "10.100.20.51";
   };
