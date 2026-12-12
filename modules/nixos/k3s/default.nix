@@ -71,6 +71,15 @@ in
       '';
     };
 
+    hubbleIngressAnnotations = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      description = ''
+        Extra annotations for the Hubble UI's Ingress. Hubble has no login of
+        its own, so this is where an authentication middleware goes.
+      '';
+    };
+
     argocd = {
       enable = lib.mkEnableOption ''
         Argo CD and a root Application that syncs the cluster repo. NixOS owns
@@ -90,6 +99,38 @@ in
         type = lib.types.str;
         default = "apps";
         description = "Directory of Application manifests the root Application syncs.";
+      };
+      oidc = lib.mkOption {
+        type = lib.types.nullOr (
+          lib.types.submodule {
+            options = {
+              name = lib.mkOption {
+                type = lib.types.str;
+                description = "Label on the login button.";
+              };
+              issuer = lib.mkOption { type = lib.types.str; };
+              clientID = lib.mkOption { type = lib.types.str; };
+              clientSecret = lib.mkOption {
+                type = lib.types.str;
+                example = "$argocd-oidc:clientSecret";
+                description = ''
+                  A reference to a key in a Secret in the argocd namespace,
+                  as $<secret>:<key>. The Secret needs the label
+                  app.kubernetes.io/part-of=argocd.
+                '';
+              };
+              adminGroup = lib.mkOption {
+                type = lib.types.str;
+                description = "Members of this group get Argo CD's admin role.";
+              };
+            };
+          }
+        );
+        default = null;
+        description = ''
+          Single sign-on through an OIDC provider. The local admin login keeps
+          working beside it.
+        '';
       };
       address = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
@@ -145,19 +186,37 @@ in
             };
           }
           (
-            lib.optionalAttrs (cfg.domain != null) {
-              # Argo CD itself speaks plain HTTP; the ingress controller in front of
-              # it does TLS when cfg.tls is set. The LoadBalancer address answers
-              # over http either way.
-              global.domain = "argocd.${cfg.domain}";
-              configs.params."server.insecure" = true;
-              server.ingress = {
-                enabled = true;
-                ingressClassName = "traefik";
-                hostname = "argocd.${cfg.domain}";
-                annotations = tlsAnnotations;
-              };
-            }
+            # Deep merges throughout: the pieces share top-level keys such as
+            # `configs` and `server`.
+            lib.recursiveUpdate
+              (lib.optionalAttrs (cfg.domain != null) {
+                # Argo CD itself speaks plain HTTP; the ingress controller in front of
+                # it does TLS when cfg.tls is set. The LoadBalancer address answers
+                # over http either way.
+                global.domain = "argocd.${cfg.domain}";
+                configs.params."server.insecure" = true;
+                server.ingress = {
+                  enabled = true;
+                  ingressClassName = "traefik";
+                  hostname = "argocd.${cfg.domain}";
+                  annotations = tlsAnnotations;
+                };
+              })
+              (
+                lib.optionalAttrs (cfg.argocd.oidc != null) {
+                  configs.cm."oidc.config" = ''
+                    name: ${cfg.argocd.oidc.name}
+                    issuer: ${cfg.argocd.oidc.issuer}
+                    clientID: ${cfg.argocd.oidc.clientID}
+                    clientSecret: ${cfg.argocd.oidc.clientSecret}
+                    requestedScopes: [openid, profile, email, groups]
+                  '';
+                  configs.rbac = {
+                    scopes = "[groups]";
+                    "policy.csv" = "g, ${cfg.argocd.oidc.adminGroup}, role:admin\n";
+                  };
+                }
+              )
           );
     };
 
@@ -252,7 +311,7 @@ in
                 enabled = true;
                 className = "traefik";
                 hosts = [ "hubble.${cfg.domain}" ];
-                annotations = tlsAnnotations;
+                annotations = tlsAnnotations // cfg.hubbleIngressAnnotations;
               };
             };
             metrics.enabled = [
