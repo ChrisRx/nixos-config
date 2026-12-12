@@ -1,7 +1,8 @@
 { pkgs, ... }:
-# Radeon 8060S (Strix Halo) set up for LLM inference. The pods only need
-# /dev/dri (and /dev/kfd for ROCm); everything that makes the hardware usable
-# is here on the host.
+# Radeon 8060S and the Ryzen AI NPU (Strix Halo) set up for inference. The
+# pods only need the device nodes: /dev/dri (and /dev/kfd for ROCm) for the
+# GPU, /dev/accel/accel0 for the NPU, whose driver (amdxdna) the kernel loads
+# on its own. Everything else that makes the hardware usable is here.
 #
 # BIOS, by hand: set the dedicated VRAM (UMA frame buffer) to its minimum.
 # The memory below is shared dynamically and the BIOS carve-out would only
@@ -17,6 +18,11 @@
     "ttm.pages_limit=25165824"
     "ttm.page_pool_size=25165824"
   ];
+
+  # The NPU driver pins the memory it shares with the device, and the NPU
+  # runtime refuses to start under the default 8MiB lock limit. Containers
+  # inherit this limit from k3s, so raising it here is what reaches the pods.
+  systemd.services.k3s.serviceConfig.LimitMEMLOCK = "infinity";
 
   # For the bring-up check on the host, before k8s is involved:
   #   vulkaninfo --summary
