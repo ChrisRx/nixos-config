@@ -1,6 +1,7 @@
 { lib, pkgs, ... }: {
   imports = [
     ./hardware-configuration.nix
+    ./syncthing.nix
     ../../modules/nixos/core
   ];
 
