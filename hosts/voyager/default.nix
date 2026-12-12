@@ -34,6 +34,7 @@
     ./gpu.nix
     ./k3s.nix
     ./argocd.nix
+    ./tailscale.nix
   ];
 
   networking.hostName = "voyager";
