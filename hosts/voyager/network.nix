@@ -36,6 +36,14 @@ let
       # Blocky is down, and keeps CoreDNS, which inherits this resolv.conf,
       # from forwarding into a loop.
       dns = [ gateway ];
+      # IPv6 by router advertisement, with a fixed host part: whatever prefix
+      # the network announces, this machine is <prefix>::10. That gives Blocky
+      # an IPv6 address stable enough to hand out as a DNS server.
+      networkConfig.IPv6AcceptRA = true;
+      ipv6AcceptRAConfig = {
+        Token = "static:::10";
+        UseDNS = false;
+      };
       linkConfig.RequiredForOnline = "routable";
     };
   };
