@@ -9,6 +9,13 @@
 let
   cfg = config.cluster.k3s;
 
+  # Makes Traefik route an Ingress on its HTTPS entry point only, with its
+  # default certificate.
+  tlsAnnotations = lib.optionalAttrs cfg.tls {
+    "traefik.ingress.kubernetes.io/router.entrypoints" = "websecure";
+    "traefik.ingress.kubernetes.io/router.tls" = "true";
+  };
+
   # Pod annotations that the monitoring stack's annotation-based scrape job
   # looks for.
   scrape = port: {
@@ -51,6 +58,16 @@ in
         DNS domain whose names all resolve to the ingress controller. When
         set, the bootstrap components that have a web interface get an
         Ingress under it: hubble.<domain> and argocd.<domain>.
+      '';
+    };
+
+    tls = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Serve the bootstrap components' Ingresses over HTTPS only. The
+        ingress controller needs a default certificate that covers the
+        domain (a wildcard), which this module does not create.
       '';
     };
 
@@ -129,14 +146,16 @@ in
           }
           (
             lib.optionalAttrs (cfg.domain != null) {
-              # Plain HTTP behind the ingress controller, at argocd.<domain>. The
-              # LoadBalancer address then also answers over http, not https.
+              # Argo CD itself speaks plain HTTP; the ingress controller in front of
+              # it does TLS when cfg.tls is set. The LoadBalancer address answers
+              # over http either way.
               global.domain = "argocd.${cfg.domain}";
               configs.params."server.insecure" = true;
               server.ingress = {
                 enabled = true;
                 ingressClassName = "traefik";
                 hostname = "argocd.${cfg.domain}";
+                annotations = tlsAnnotations;
               };
             }
           );
@@ -233,6 +252,7 @@ in
                 enabled = true;
                 className = "traefik";
                 hosts = [ "hubble.${cfg.domain}" ];
+                annotations = tlsAnnotations;
               };
             };
             metrics.enabled = [
