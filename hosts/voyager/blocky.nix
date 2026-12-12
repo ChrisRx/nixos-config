@@ -55,6 +55,9 @@
       customDNS.mapping = {
         "voyager.internal" = "10.100.20.10";
         "k8s.internal" = "10.100.20.50";
+        # The HTTPS names. Internal only: this subdomain has no public records
+        # apart from short-lived certificate challenges.
+        "home.chrisrx.dev" = "10.100.20.50";
       };
 
       blocking = {

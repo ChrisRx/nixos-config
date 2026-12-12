@@ -8,7 +8,10 @@
       stop = "10.100.20.79";
     };
     lbInterfaces = [ "^bond0$" ];
-    # Blocky answers every name under this domain with Traefik's address.
-    domain = "k8s.internal";
+    # Blocky answers every name under this domain with Traefik's address,
+    # and Traefik serves a wildcard certificate for it (issued by
+    # cert-manager in the cluster repo).
+    domain = "home.chrisrx.dev";
+    tls = true;
   };
 }

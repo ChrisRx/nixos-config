@@ -39,6 +39,8 @@ let
           account_id: "test"
           access_key_id: "test"
           secret_access_key: "test"
+        cloudflare:
+          api_token: "test"
         grafana:
           admin_password: "test"
         ntfy:

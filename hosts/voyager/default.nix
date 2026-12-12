@@ -38,6 +38,7 @@
     ./syncthing.nix
     ./backup.nix
     ./monitoring.nix
+    ./tls.nix
   ];
 
   networking.hostName = "voyager";
