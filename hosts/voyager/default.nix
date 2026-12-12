@@ -35,6 +35,7 @@
     ./k3s.nix
     ./argocd.nix
     ./tailscale.nix
+    ./syncthing.nix
   ];
 
   networking.hostName = "voyager";

@@ -75,6 +75,11 @@ in
         type = "zfs_fs";
         options.mountpoint = "/tank/backup";
       };
+      # Folders mirrored from the laptop by Syncthing.
+      sync = {
+        type = "zfs_fs";
+        options.mountpoint = "/tank/sync";
+      };
       # Parent for per-volume datasets created by OpenEBS ZFS LocalPV.
       k8s = {
         type = "zfs_fs";
