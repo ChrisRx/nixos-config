@@ -17,6 +17,7 @@ nix build -L .#nixosConfigurations.voyager-test.config.system.build.installTest
 | Script | Does |
 |---|---|
 | `bootstrap-secrets.sh` | Generates keys outside this repo and the encrypted secrets file in a separate private repo |
+| `set-secret.sh` | Stores one secret in the secrets file, prompting for the value |
 | `set-console-password.sh` | Sets the console and sudo password (stored as a hash in the secrets file) |
 | `set-disks.sh` | Reads the disk IDs from the machine in the installer into the private repo |
 | `install.sh` | Runs nixos-anywhere (`first` or `reinstall`) |
