@@ -33,6 +33,17 @@ let
           admin_token: test-admin-token
         users:
           password_hash: "$(mkpasswd -m yescrypt test)"
+        argocd:
+          deploy_key_b64: "dGVzdA=="
+        r2:
+          account_id: "test"
+          access_key_id: "test"
+          secret_access_key: "test"
+        backup:
+          crypt_password: "test"
+          garage_key_id: "GK0123456789abcdef01234567"
+          garage_secret: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          secrets_repo_key_b64: "dGVzdA=="
         YAML
         sops --encrypt --age "$(age-keygen -y $out/age.txt)" --in-place $out/secrets.yaml
       '';
@@ -61,6 +72,9 @@ in
       machine.wait_for_unit("garage-init.service")
       machine.succeed("garage bucket list | grep -q velero")
       machine.succeed("garage bucket list | grep -q git-bundles")
+      # Via a file: garage aborts if grep closes the pipe before it is done.
+      machine.succeed("garage key info GK0123456789abcdef01234567 >/tmp/key && grep -q backup /tmp/key")
+      machine.succeed("systemctl list-timers --all | grep -q r2-mirror")
       machine.succeed("test -d /tank/garage/data")
       machine.succeed("systemctl start k3s-db-backup.service")
       print(machine.succeed("zfs list; garage status; systemctl --failed"))

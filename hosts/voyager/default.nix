@@ -36,6 +36,7 @@
     ./argocd.nix
     ./tailscale.nix
     ./syncthing.nix
+    ./backup.nix
   ];
 
   networking.hostName = "voyager";

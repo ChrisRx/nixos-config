@@ -96,6 +96,17 @@ in
       for bucket in ${lib.concatStringsSep " " buckets}; do
         garage bucket info "$bucket" >/dev/null 2>&1 || garage bucket create "$bucket"
       done
+
+      # The key the backup jobs use (backup.nix). Its ID and secret come from
+      # the secrets file, so it is the same key after a reinstall.
+      key_id=$(cat ${config.sops.secrets."backup/garage_key_id".path})
+      if ! garage key info "$key_id" >/dev/null 2>&1; then
+        garage key import --yes -n backup "$key_id" \
+          "$(cat ${config.sops.secrets."backup/garage_secret".path})"
+      fi
+      for bucket in ${lib.concatStringsSep " " buckets}; do
+        garage bucket allow --read --write "$bucket" --key "$key_id" >/dev/null
+      done
     '';
   };
 
