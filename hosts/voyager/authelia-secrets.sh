@@ -70,6 +70,10 @@ if [ "$mode" = password ]; then
   # The initial password no longer opens anything.
   put initial_password "(replaced by authelia-secrets.sh password)"
   echo "stored  authelia/users_database_b64"
+  echo
+  echo "To apply it, from the nixos-config root:"
+  echo "  hosts/voyager/deploy.sh"
+  echo "  kubectl --context voyager -n authelia rollout restart deploy/authelia"
   exit 0
 fi
 

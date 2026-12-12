@@ -32,4 +32,22 @@
       GARAGE_ADMIN_TOKEN=${config.sops.placeholder."garage/admin_token"}
     '';
   };
+
+  # Several secrets reach the cluster as manifests: a sops template whose
+  # path is a link in k3s's manifests directory. k3s decides whether to
+  # re-apply a manifest from the link's own timestamp, which does not change
+  # when the secret behind it does. Refreshing the links on every activation
+  # makes a changed secret take effect on deploy. Re-applying an unchanged
+  # one does nothing.
+  system.activationScripts.refreshSecretManifests = {
+    deps = [ "setupSecrets" ];
+    text = ''
+      for link in /var/lib/rancher/k3s/server/manifests/*.yaml; do
+        [ -L "$link" ] || continue
+        case "$(readlink "$link")" in
+          /run/secrets/*) touch -h "$link" ;;
+        esac
+      done
+    '';
+  };
 }
