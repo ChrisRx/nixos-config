@@ -37,6 +37,7 @@
     ./tailscale.nix
     ./syncthing.nix
     ./backup.nix
+    ./monitoring.nix
   ];
 
   networking.hostName = "voyager";

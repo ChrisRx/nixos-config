@@ -39,6 +39,10 @@ let
           account_id: "test"
           access_key_id: "test"
           secret_access_key: "test"
+        grafana:
+          admin_password: "test"
+        ntfy:
+          url: "https://ntfy.invalid/test"
         backup:
           crypt_password: "test"
           garage_key_id: "GK0123456789abcdef01234567"
@@ -75,6 +79,11 @@ in
       # Via a file: garage aborts if grep closes the pipe before it is done.
       machine.succeed("garage key info GK0123456789abcdef01234567 >/tmp/key && grep -q backup /tmp/key")
       machine.succeed("systemctl list-timers --all | grep -q r2-mirror")
+      machine.wait_for_unit("prometheus-node-exporter.service")
+      machine.wait_for_open_port(9100)
+      # Via files: curl fails if grep closes the pipe before it is done.
+      machine.succeed("curl -sf -o /tmp/node http://127.0.0.1:9100/metrics && grep -q node_systemd_unit_state /tmp/node")
+      machine.succeed("curl -sf -o /tmp/zfs http://127.0.0.1:9134/metrics && grep -q zfs_pool_health /tmp/zfs")
       machine.succeed("test -d /tank/garage/data")
       machine.succeed("systemctl start k3s-db-backup.service")
       print(machine.succeed("zfs list; garage status; systemctl --failed"))
