@@ -47,6 +47,10 @@
       };
       clientLookup.upstream = "10.100.1.1";
 
+      # This machine has a fixed address and never registers with the router,
+      # so its own name is answered here.
+      customDNS.mapping."voyager.internal" = "10.100.20.10";
+
       blocking = {
         denylists.ads = [
           "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
