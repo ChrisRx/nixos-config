@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 # Radeon 8060S and the Ryzen AI NPU (Strix Halo) set up for inference. The
 # pods only need the device nodes: /dev/dri (and /dev/kfd for ROCm) for the
 # GPU, /dev/accel/accel0 for the NPU, whose driver (amdxdna) the kernel loads
@@ -17,6 +17,14 @@
   boot.kernelParams = [
     "ttm.pages_limit=25165824"
     "ttm.page_pool_size=25165824"
+  ];
+
+  # The NPU runtime needs a newer amdxdna driver than kernel 6.18 carries, so
+  # AMD's current one is built for this kernel (see ./amdxdna.nix). It
+  # installs under updates/, which wins over the in-tree module, and loads
+  # the newer NPU firmware that linux-firmware already ships.
+  boot.extraModulePackages = [
+    (pkgs.callPackage ./amdxdna.nix { kernel = config.boot.kernelPackages.kernel; })
   ];
 
   # The NPU driver pins the memory it shares with the device, and the NPU
