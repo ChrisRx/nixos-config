@@ -32,6 +32,38 @@
   # inherit this limit from k3s, so raising it here is what reaches the pods.
   systemd.services.k3s.serviceConfig.LimitMEMLOCK = "infinity";
 
+  # A guard against a model that does not fit. GPU memory here is ordinary
+  # system RAM, and the kernel does not count it against the process that
+  # holds it: to the kernel a model server with 90GiB on the GPU looks like
+  # it uses 100MiB. So when a too-large model exhausts memory, the kernel's
+  # own out-of-memory killer picks other victims, and on 2026-12-12 it killed
+  # over 200 processes across the cluster that way.
+  #
+  # earlyoom acts first and can be told who to kill by name: the model
+  # servers Lemonade starts. They get SIGTERM, then SIGKILL if memory keeps
+  # falling. Lemonade itself survives and reports the load as failed.
+  #
+  # About the numbers. earlyoom compares available memory with what is left
+  # for programs after pinned memory is taken out, and GPU memory is pinned.
+  # So its thresholds, 16% and 8% as configured below, are of a total that
+  # shrinks as models load: with 82GiB on the GPU they come to about 6GiB
+  # and 3GiB of available memory. -M gives them as sizes of all memory (in
+  # KiB); the module's own percentages are set high so that -M, the lower
+  # of the two, is what applies.
+  services.earlyoom = {
+    enable = true;
+    freeMemThreshold = 50;
+    freeMemKillThreshold = 25;
+    extraArgs = [
+      "-M"
+      "20971520,10485760"
+      "--prefer"
+      "^(llama-server|whisper-server|sd-server|flm)$"
+      "--avoid"
+      "^(k3s-server|containerd|containerd-shim.*|blocky|garage|syncthing|tailscaled|sshd|systemd.*|zed)$"
+    ];
+  };
+
   # For the bring-up check on the host, before k8s is involved:
   #   vulkaninfo --summary
   #   nix run nixpkgs#llama-cpp-vulkan -- ...

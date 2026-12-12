@@ -11,7 +11,8 @@
 # Differences from the real machine:
 #   - keys are throwaway ones generated during the build
 #   - the pool key is a passphrase file instead of a hex key
-#   - k3s and Tailscale are off: the test VM has 1GiB of RAM and no network
+#   - k3s, Tailscale and earlyoom are off: the test VM has 1GiB of RAM and
+#     no network
 let
   testKeys =
     pkgs.runCommand "voyager-test-keys"
@@ -138,6 +139,8 @@ in
   };
 
   services.k3s.enable = lib.mkForce false;
+  # Its threshold is a share of total memory, and the test VM has 1GiB.
+  services.earlyoom.enable = lib.mkForce false;
   # Needs a real auth key and the internet.
   services.tailscale.enable = lib.mkForce false;
 }
