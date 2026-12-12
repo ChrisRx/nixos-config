@@ -49,14 +49,12 @@
 
       # This machine has a fixed address and never registers with the router,
       # so its own name is answered here.
-      #
-      # k8s.internal and every name under it go to Traefik in k3s, so an
-      # Ingress for <app>.k8s.internal needs no change here.
       customDNS.mapping = {
         "voyager.internal" = "10.100.20.10";
-        "k8s.internal" = "10.100.20.50";
-        # The HTTPS names. Internal only: this subdomain has no public records
-        # apart from short-lived certificate challenges.
+        # home.chrisrx.dev and every name under it go to Traefik in k3s, so
+        # an Ingress for <app>.home.chrisrx.dev needs no change here.
+        # Internal only: this subdomain has no public records apart from
+        # short-lived certificate challenges.
         "home.chrisrx.dev" = "10.100.20.50";
         # One name under it that is not Traefik: QuakeKube's WebTransport
         # endpoint, which browsers reach directly over UDP. The more specific
