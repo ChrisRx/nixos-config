@@ -62,7 +62,18 @@
           "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
           "https://big.oisd.nl/domainswild"
         ];
-        clientGroupsBlock.default = [ "ads" ];
+        # LG webOS firmware update servers, so the TV stops pushing upgrades.
+        # snu.lge.com is the current one, su.lge.com the one older webOS used.
+        denylists.lgtv = [
+          ''
+            snu.lge.com
+            su.lge.com
+          ''
+        ];
+        clientGroupsBlock.default = [
+          "ads"
+          "lgtv"
+        ];
         loading = {
           # Start answering right away and block once the lists are in, so a
           # slow list download never delays DNS for the house.
