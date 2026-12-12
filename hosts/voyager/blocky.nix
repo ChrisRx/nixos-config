@@ -66,6 +66,10 @@
         prefetching = true;
       };
 
+      # One line per query in the journal: client, name, answer and why
+      # (resolved, cached, blocked). `journalctl -u blocky -f` to watch.
+      queryLog.type = "console";
+
       prometheus.enable = true;
     };
   };
