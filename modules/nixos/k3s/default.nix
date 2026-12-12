@@ -8,6 +8,13 @@
 # controller, and its LoadBalancer Service gets an IP from Cilium's pool.
 let
   cfg = config.cluster.k3s;
+
+  # Pod annotations that the monitoring stack's annotation-based scrape job
+  # looks for.
+  scrape = port: {
+    "prometheus.io/scrape" = "true";
+    "prometheus.io/port" = toString port;
+  };
 in
 {
   options.cluster.k3s = {
@@ -34,6 +41,17 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ "^en.*" ];
       description = "Interface regexes the LoadBalancer addresses are announced on.";
+    };
+
+    domain = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "k8s.internal";
+      description = ''
+        DNS domain whose names all resolve to the ingress controller. When
+        set, the bootstrap components that have a web interface get an
+        Ingress under it: hubble.<domain> and argocd.<domain>.
+      '';
     };
 
     argocd = {
@@ -72,32 +90,56 @@ in
       hash = "sha256-5L/5fLJEgf3GpVtbmpziPfTnewLk2DGcO9nBfXgDhwc=";
       targetNamespace = "argocd";
       createNamespace = true;
-      values = {
-        # One user, no SSO, nothing to notify.
-        dex.enabled = false;
-        notifications.enabled = false;
-        # Let an Application report the health of the Applications it creates.
-        # Without this the root app counts a child as healthy the moment it
-        # exists, and sync waves between apps order nothing.
-        configs.cm."resource.customizations.health.argoproj.io_Application" = ''
-          hs = {}
-          hs.status = "Progressing"
-          hs.message = ""
-          if obj.status ~= nil and obj.status.health ~= nil then
-            hs.status = obj.status.health.status
-            if obj.status.health.message ~= nil then
-              hs.message = obj.status.health.message
-            end
-          end
-          return hs
-        '';
-        server.service = {
-          type = "LoadBalancer";
-          annotations = lib.optionalAttrs (cfg.argocd.address != null) {
-            "lbipam.cilium.io/ips" = cfg.argocd.address;
-          };
-        };
-      };
+      # recursiveUpdate, not //: both halves set keys under `server`.
+      values =
+        lib.recursiveUpdate
+          {
+            # One user, no SSO, nothing to notify.
+            dex.enabled = false;
+            notifications.enabled = false;
+            # Metrics, found by Prometheus through the pod annotations (no
+            # ServiceMonitor, so this does not depend on the monitoring CRDs).
+            controller.podAnnotations = scrape 8082;
+            server.podAnnotations = scrape 8083;
+            repoServer.podAnnotations = scrape 8084;
+            controller.metrics.enabled = true;
+            server.metrics.enabled = true;
+            repoServer.metrics.enabled = true;
+            # Let an Application report the health of the Applications it creates.
+            # Without this the root app counts a child as healthy the moment it
+            # exists, and sync waves between apps order nothing.
+            configs.cm."resource.customizations.health.argoproj.io_Application" = ''
+              hs = {}
+              hs.status = "Progressing"
+              hs.message = ""
+              if obj.status ~= nil and obj.status.health ~= nil then
+                hs.status = obj.status.health.status
+                if obj.status.health.message ~= nil then
+                  hs.message = obj.status.health.message
+                end
+              end
+              return hs
+            '';
+            server.service = {
+              type = "LoadBalancer";
+              annotations = lib.optionalAttrs (cfg.argocd.address != null) {
+                "lbipam.cilium.io/ips" = cfg.argocd.address;
+              };
+            };
+          }
+          (
+            lib.optionalAttrs (cfg.domain != null) {
+              # Plain HTTP behind the ingress controller, at argocd.<domain>. The
+              # LoadBalancer address then also answers over http, not https.
+              global.domain = "argocd.${cfg.domain}";
+              configs.params."server.insecure" = true;
+              server.ingress = {
+                enabled = true;
+                ingressClassName = "traefik";
+                hostname = "argocd.${cfg.domain}";
+              };
+            }
+          );
     };
 
     # The app of apps. Everything under `path` in the repo is an Application,
@@ -180,6 +222,33 @@ in
             qps = 10;
             burst = 20;
           };
+
+          # Hubble: flow visibility, with a web interface that maps traffic
+          # between pods.
+          hubble = {
+            relay.enabled = true;
+            ui = {
+              enabled = true;
+              ingress = lib.optionalAttrs (cfg.domain != null) {
+                enabled = true;
+                className = "traefik";
+                hosts = [ "hubble.${cfg.domain}" ];
+              };
+            };
+            metrics.enabled = [
+              "dns"
+              "drop"
+              "tcp"
+              "flow"
+              "icmp"
+              "http"
+            ];
+          };
+          # Metrics from the agent and the operator. Exposed with pod
+          # annotations, not ServiceMonitors: the CNI has to install on a
+          # cluster that has no monitoring CRDs yet.
+          prometheus.enabled = true;
+          operator.prometheus.enabled = true;
         };
       };
 

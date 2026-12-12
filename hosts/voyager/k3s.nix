@@ -8,5 +8,7 @@
       stop = "10.100.20.79";
     };
     lbInterfaces = [ "^bond0$" ];
+    # Blocky answers every name under this domain with Traefik's address.
+    domain = "k8s.internal";
   };
 }
