@@ -92,7 +92,7 @@ fi
 
 # Each client's secret is stored twice: as is, for the application that logs
 # in with it, and as a digest, which is all Authelia itself keeps.
-for client in grafana argocd; do
+for client in grafana argocd headlamp; do
   if has "oidc_${client}_secret"; then
     echo "kept    authelia/oidc_${client}_secret"
   else

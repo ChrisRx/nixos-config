@@ -21,6 +21,13 @@
     hubbleIngressAnnotations = {
       "traefik.ingress.kubernetes.io/router.middlewares" = "authelia-forwardauth@kubernetescrd";
     };
+    # Headlamp acts on the cluster as whoever signed in, so the API server
+    # itself has to accept Authelia's tokens.
+    oidc = {
+      issuer = "https://auth.home.chrisrx.dev";
+      clientID = "headlamp";
+      adminGroup = "admins";
+    };
     argocd.oidc = {
       name = "Authelia";
       issuer = "https://auth.home.chrisrx.dev";

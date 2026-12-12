@@ -138,6 +138,39 @@ in
         description = "Fixed LoadBalancer address for the Argo CD UI, from lbPool.";
       };
     };
+    oidc = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            issuer = lib.mkOption { type = lib.types.str; };
+            clientID = lib.mkOption {
+              type = lib.types.str;
+              description = "The client the tokens must have been issued to.";
+            };
+            usernameClaim = lib.mkOption {
+              type = lib.types.str;
+              default = "preferred_username";
+            };
+            groupsClaim = lib.mkOption {
+              type = lib.types.str;
+              default = "groups";
+            };
+            adminGroup = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Members of this group get cluster-admin.";
+            };
+          };
+        }
+      );
+      default = null;
+      description = ''
+        Let the API server accept tokens from an OIDC provider, for web
+        interfaces that act on the cluster as the signed-in user. Users and
+        groups from it are prefixed with "oidc:". The issuer has to be
+        reachable from this machine by name.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -263,7 +296,42 @@ in
         # Readable by the wheel group, for kubectl on the box without sudo.
         "--write-kubeconfig-mode=0640"
         "--write-kubeconfig-group=wheel"
+      ]
+      ++ lib.optionals (cfg.oidc != null) [
+        "--kube-apiserver-arg=oidc-issuer-url=${cfg.oidc.issuer}"
+        "--kube-apiserver-arg=oidc-client-id=${cfg.oidc.clientID}"
+        "--kube-apiserver-arg=oidc-username-claim=${cfg.oidc.usernameClaim}"
+        "--kube-apiserver-arg=oidc-username-prefix=oidc:"
+        "--kube-apiserver-arg=oidc-groups-claim=${cfg.oidc.groupsClaim}"
+        "--kube-apiserver-arg=oidc-groups-prefix=oidc:"
       ];
+
+      manifests.oidc-admins =
+        let
+          on = cfg.oidc != null && cfg.oidc.adminGroup != null;
+        in
+        {
+          enable = on;
+          content = lib.optionals on [
+            {
+              apiVersion = "rbac.authorization.k8s.io/v1";
+              kind = "ClusterRoleBinding";
+              metadata.name = "oidc-admins";
+              roleRef = {
+                apiGroup = "rbac.authorization.k8s.io";
+                kind = "ClusterRole";
+                name = "cluster-admin";
+              };
+              subjects = [
+                {
+                  apiGroup = "rbac.authorization.k8s.io";
+                  kind = "Group";
+                  name = "oidc:${cfg.oidc.adminGroup}";
+                }
+              ];
+            }
+          ];
+        };
 
       autoDeployCharts.cilium = {
         repo = "https://helm.cilium.io";
