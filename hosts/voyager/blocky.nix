@@ -58,6 +58,10 @@
         # The HTTPS names. Internal only: this subdomain has no public records
         # apart from short-lived certificate challenges.
         "home.chrisrx.dev" = "10.100.20.50";
+        # One name under it that is not Traefik: QuakeKube's WebTransport
+        # endpoint, which browsers reach directly over UDP. The more specific
+        # name wins over the one above.
+        "quake-wt.home.chrisrx.dev" = "10.100.20.55";
       };
 
       blocking = {
