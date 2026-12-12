@@ -53,6 +53,7 @@ in
         tilt
         cmake
         kubectx
+        k9s
         cilium-cli
 
         sqlite
