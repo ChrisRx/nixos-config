@@ -49,7 +49,13 @@
 
       # This machine has a fixed address and never registers with the router,
       # so its own name is answered here.
-      customDNS.mapping."voyager.internal" = "10.100.20.10";
+      #
+      # k8s.internal and every name under it go to Traefik in k3s, so an
+      # Ingress for <app>.k8s.internal needs no change here.
+      customDNS.mapping = {
+        "voyager.internal" = "10.100.20.10";
+        "k8s.internal" = "10.100.20.50";
+      };
 
       blocking = {
         denylists.ads = [
