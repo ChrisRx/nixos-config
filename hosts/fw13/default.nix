@@ -24,6 +24,13 @@
   nixpkgs.config.allowUnfree = true;
 
   hardware.bluetooth.enable = true;
+
+  # Tailscale client. "client" loosens the reverse path filter so routes
+  # offered by a subnet router can be accepted.
+  services.tailscale = {
+    enable = true;
+    useRoutingFeatures = "client";
+  };
   services.hardware.bolt.enable = true;
 
   # Lets the logged-in user open Keychron hidraw nodes, which the web Launcher
