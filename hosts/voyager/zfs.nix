@@ -34,11 +34,12 @@
     ZED_NOTIFY_VERBOSE = true;
   };
 
-  # SMART: short self-test nightly, long self-test Saturday night, on every
-  # drive it finds.
+  # SMART on every drive it finds: a short self-test nightly at 02:00 and a
+  # long one on the 15th of each month at 03:00. The pool scrub runs on the
+  # 1st, so the two full-surface reads are two weeks apart.
   services.smartd = {
     enable = true;
-    defaults.monitored = "-a -o on -s (S/../.././02|L/../../6/03)";
+    defaults.monitored = "-a -o on -s (S/../.././02|L/../15/./03)";
   };
 
   services.sanoid = {
