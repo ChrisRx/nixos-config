@@ -39,6 +39,7 @@
     ./backup.nix
     ./monitoring.nix
     ./tls.nix
+    ./auth.nix
   ];
 
   networking.hostName = "voyager";

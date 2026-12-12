@@ -13,5 +13,20 @@
     # cert-manager in the cluster repo).
     domain = "home.chrisrx.dev";
     tls = true;
+
+    # Single sign-on through Authelia (cluster repo, workloads/authelia; its
+    # secrets are in ./auth.nix). Hubble has no login of its own, so Traefik
+    # checks with Authelia before letting a request through. Argo CD logs
+    # users in through it and keeps its local admin as a fallback.
+    hubbleIngressAnnotations = {
+      "traefik.ingress.kubernetes.io/router.middlewares" = "authelia-forwardauth@kubernetescrd";
+    };
+    argocd.oidc = {
+      name = "Authelia";
+      issuer = "https://auth.home.chrisrx.dev";
+      clientID = "argocd";
+      clientSecret = "$argocd-oidc:clientSecret";
+      adminGroup = "admins";
+    };
   };
 }

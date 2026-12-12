@@ -41,6 +41,17 @@ let
           secret_access_key: "test"
         cloudflare:
           api_token: "test"
+        authelia:
+          jwt_secret: "test"
+          session_secret: "test"
+          storage_encryption_key: "test"
+          oidc_hmac_secret: "test"
+          oidc_issuer_key_b64: "dGVzdA=="
+          users_database_b64: "dGVzdA=="
+          oidc_grafana_secret: "test"
+          oidc_grafana_digest: "test"
+          oidc_argocd_secret: "test"
+          oidc_argocd_digest: "test"
         grafana:
           admin_password: "test"
         ntfy:
