@@ -18,9 +18,9 @@
       "version": "7.2.15"
     },
     "7.3": {
-      "rev": "9aa1957a97793db1ac0df0b9f6a9d1da286a24f9",
-      "sha256": "sha256-n1a5xx+EsopmJXtW7iCKm/ZdWxndx4FJT8ZFpGbvkXo=",
-      "version": "7.3.6"
+      "rev": "5a607ee6fd01420237a0a0158d684219b2244c5f",
+      "sha256": "sha256-VF1GXjoHL7E8uEAtH7E1kifVnG+5x0iG4a144mY6tYk=",
+      "version": "7.3.8"
     }
   }
 }
